@@ -62,6 +62,33 @@ python convert.py "<url>" --output "D:/Music/Something"
 
 Playlists download one track at a time, so one failure doesn't abort the rest.
 
+## Troubleshooting
+
+### I got `.m4a` / `.webm` files instead of MP3s
+
+ffmpeg wasn't installed. yt-dlp downloads the raw audio first and converts it
+afterwards, so without ffmpeg you get the raw download and no MP3.
+
+The app now refuses to start a download when ffmpeg is missing, so this shouldn't
+recur — but if you already have a folder of them, the audio is fine and there's no
+need to download anything again:
+
+```bash
+python repair_audio.py --dry-run   # see what would be converted
+python repair_audio.py             # convert, keeping originals
+python repair_audio.py --delete    # convert and remove the originals
+```
+
+It skips any file that already has an MP3 of the same name, so it's safe to re-run.
+
+### The app says ffmpeg is missing but I installed it
+
+Most often this is a `PATH` problem on macOS: Homebrew installs to
+`/opt/homebrew/bin`, which GUI- and IDE-launched processes often don't inherit.
+The app checks the standard Homebrew, MacPorts, and Linux locations directly, so
+this usually resolves itself — but you can always set the full path on the Settings
+page or in `.env`. Find it with `which ffmpeg`.
+
 ## What's not in the repo
 
 `downloads/`, `images/`, and `ffmpeg/` are gitignored. The first two are your data;

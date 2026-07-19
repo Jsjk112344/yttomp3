@@ -85,11 +85,30 @@ def find_ffmpeg():
         return on_path
 
     exe = 'ffmpeg.exe' if sys.platform == 'win32' else 'ffmpeg'
-    for candidate in (
+    candidates = [
         os.path.join(BASE_DIR, 'ffmpeg', 'bin', exe),
         os.path.join(BASE_DIR, 'ffmpeg', exe),
-    ):
-        if os.path.isfile(candidate):
+    ]
+
+    # Homebrew and friends are frequently absent from PATH when the app is
+    # launched from an IDE or Finder rather than a login shell, so check the
+    # standard install locations directly.
+    if sys.platform == 'darwin':
+        candidates += [
+            '/opt/homebrew/bin/ffmpeg',   # Apple Silicon
+            '/usr/local/bin/ffmpeg',      # Intel
+            '/opt/local/bin/ffmpeg',      # MacPorts
+        ]
+    elif sys.platform.startswith('linux'):
+        candidates += [
+            '/usr/bin/ffmpeg',
+            '/usr/local/bin/ffmpeg',
+            '/snap/bin/ffmpeg',
+            '/var/lib/flatpak/exports/bin/ffmpeg',
+        ]
+
+    for candidate in candidates:
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
             return candidate
 
     return None

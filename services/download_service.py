@@ -9,6 +9,13 @@ import yt_dlp
 # a folder name typed in the UI must never escape the downloads directory.
 _ILLEGAL = '<>:"/\\|?*'
 
+FFMPEG_MISSING_MESSAGE = (
+    'ffmpeg was not found, so audio cannot be converted to MP3. '
+    'Install it (macOS: brew install ffmpeg | Windows: winget install Gyan.FFmpeg | '
+    'Linux: sudo apt install ffmpeg), then restart the app. '
+    'If it is already installed, set its full path on the Settings page.'
+)
+
 
 def _sanitize_folder(name):
     """Reduce a user-typed album name to a single safe directory component."""
@@ -56,6 +63,12 @@ class DownloadManager:
             self._send_event(job_id, {'status': 'downloading', 'message': 'Starting download...'})
 
             try:
+                # Without ffmpeg, yt-dlp still downloads the raw audio and only
+                # then fails to convert it, leaving a folder of .m4a/.webm files.
+                # Refuse up front so that never happens silently.
+                if not self.ffmpeg_path:
+                    raise RuntimeError(FFMPEG_MISSING_MESSAGE)
+
                 url = job['url']
                 folder = _sanitize_folder(job['folder_name'])
                 output_folder = os.path.join(self.downloads_dir, folder) if folder else self.downloads_dir
@@ -138,6 +151,8 @@ class DownloadManager:
             'total_songs': total,
         })
 
+        failed = []
+        last_error = ''
         for idx, entry in enumerate(entries, start=1):
             video_url = f"https://www.youtube.com/watch?v={entry['id']}"
             title = entry.get('title', f'Song {idx}')
@@ -152,10 +167,24 @@ class DownloadManager:
             try:
                 self._download_single(job_id, video_url, output_folder)
             except Exception as e:
+                failed.append(title)
+                last_error = str(e)
                 self._send_event(job_id, {
                     'status': 'downloading',
                     'message': f'Error with {title}: {e}. Skipping...',
                 })
+
+        # Report what actually happened. Previously every track could fail and
+        # the job still ended with "Download complete!".
+        if failed and len(failed) == total:
+            raise RuntimeError(f'All {total} tracks failed. Last error: {last_error}')
+        if failed:
+            self._send_event(job_id, {
+                'status': 'downloading',
+                'message': f'{len(failed)} of {total} tracks failed: {", ".join(failed[:5])}'
+                           + (' ...' if len(failed) > 5 else ''),
+            })
+        return failed
 
     def _send_event(self, job_id, data):
         q = self.job_queues.get(job_id)

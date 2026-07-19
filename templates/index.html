@@ -4,6 +4,22 @@
 {% block content %}
 <div class="row justify-content-center">
     <div class="col-lg-8">
+        {% if not ffmpeg_path %}
+        <div class="alert alert-danger">
+            <h6 class="alert-heading"><i class="bi bi-exclamation-triangle me-2"></i>ffmpeg not found</h6>
+            <p class="mb-2 small">
+                Downloads are disabled. Without ffmpeg the audio cannot be converted to MP3 —
+                you would get raw <code>.m4a</code>/<code>.webm</code> files instead.
+            </p>
+            <p class="mb-0 small">
+                Install it, then restart the app:
+                <br>macOS: <code>brew install ffmpeg</code>
+                <br>Windows: <code>winget install Gyan.FFmpeg</code>
+                <br>Linux: <code>sudo apt install ffmpeg</code>
+                <br>Already installed? Set the full path on the <a href="/settings">Settings page</a>.
+            </p>
+        </div>
+        {% endif %}
         <div class="card">
             <div class="card-header">
                 <h5 class="mb-0"><i class="bi bi-download me-2"></i>Download from YouTube</h5>
