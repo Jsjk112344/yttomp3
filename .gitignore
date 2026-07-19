@@ -1,0 +1,28 @@
+# Your music. Machine-specific and far too large for git.
+downloads/
+images/
+
+# Bundled ffmpeg (~261 MB of Windows binaries). Each machine installs its own;
+# see README. Individual files here also exceed GitHub's 100 MB limit.
+ffmpeg/
+
+# Local configuration -- this is the whole point of the Settings page:
+# each laptop keeps its own paths.
+instance/
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Tooling / OS
+.expo/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

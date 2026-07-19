@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Export - iPod Dashboard{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <h4 class="mb-4"><i class="bi bi-box-arrow-right me-2"></i>Prepare for iPod</h4>
+
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Select Albums to Validate</span>
+                <div>
+                    <button class="btn btn-outline-light btn-sm me-2" onclick="validateSelected()">
+                        <i class="bi bi-check-circle me-1"></i>Validate
+                    </button>
+                    <button class="btn btn-primary btn-sm" onclick="prepareSelected()">
+                        <i class="bi bi-magic me-1"></i>Prepare for iPod
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <input type="checkbox" class="form-check-input me-2" id="select-all-albums"
+                           onchange="document.querySelectorAll('.album-cb').forEach(cb => cb.checked = this.checked)">
+                    <label for="select-all-albums" class="form-check-label">Select All</label>
+                </div>
+                <div class="row row-cols-2 row-cols-md-4 g-2">
+                    {% for album in albums %}
+                    <div class="col">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input album-cb" value="{{ album.folder_name }}" id="album-{{ loop.index }}">
+                            <label class="form-check-label" for="album-{{ loop.index }}">
+                                {{ album.folder_name }} <small class="text-muted">({{ album.song_count }})</small>
+                            </label>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Results -->
+        <div id="validation-results"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function getSelectedAlbums() {
+    return [...document.querySelectorAll('.album-cb:checked')].map(cb => cb.value);
+}
+
+function validateSelected() {
+    const folders = getSelectedAlbums();
+    if (folders.length === 0) { alert('Select at least one album'); return; }
+
+    const resultsDiv = document.getElementById('validation-results');
+    resultsDiv.innerHTML = '<div class="text-center py-4"><span class="spinner-border"></span> Validating...</div>';
+
+    fetch('/api/export/validate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({folders})
+    }).then(r => r.json()).then(data => {
+        let html = '';
+        for (const [folder, songs] of Object.entries(data.results)) {
+            html += `<div class="card mb-3">
+                <div class="card-header"><strong>${folder}</strong></div>
+                <div class="table-responsive"><table class="table table-sm mb-0">
+                <thead><tr><th>File</th><th>Status</th><th>Issues</th></tr></thead><tbody>`;
+
+            for (const song of songs) {
+                const badge = song.status === 'ok' ? 'bg-success' : song.status === 'warning' ? 'bg-warning text-dark' : 'bg-danger';
+                const icon = song.status === 'ok' ? 'check-circle-fill' : song.status === 'warning' ? 'exclamation-triangle-fill' : 'x-circle-fill';
+                const issues = song.issues.map(i => `<span class="badge ${i.level === 'error' ? 'bg-danger' : i.level === 'warning' ? 'bg-warning text-dark' : 'bg-info'} me-1">${i.msg}</span>`).join('') || '<span class="text-success">All good</span>';
+
+                html += `<tr>
+                    <td class="text-truncate" style="max-width: 300px;">${song.filename}</td>
+                    <td><span class="badge ${badge}"><i class="bi bi-${icon} me-1"></i>${song.status}</span></td>
+                    <td>${issues}</td>
+                </tr>`;
+            }
+
+            html += '</tbody></table></div></div>';
+        }
+        resultsDiv.innerHTML = html;
+    });
+}
+
+function prepareSelected() {
+    const folders = getSelectedAlbums();
+    if (folders.length === 0) { alert('Select at least one album'); return; }
+
+    if (!confirm('This will re-save all tags as ID3v2.3 and resize album art to 320x320. Continue?')) return;
+
+    const resultsDiv = document.getElementById('validation-results');
+    resultsDiv.innerHTML = '<div class="text-center py-4"><span class="spinner-border"></span> Preparing files...</div>';
+
+    fetch('/api/export/prepare', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({folders})
+    }).then(r => r.json()).then(data => {
+        let html = '<div class="alert alert-success"><i class="bi bi-check-circle me-2"></i>Files prepared for iPod!</div>';
+        for (const [folder, songs] of Object.entries(data.results)) {
+            html += `<div class="card mb-3">
+                <div class="card-header"><strong>${folder}</strong></div>
+                <ul class="list-group list-group-flush">`;
+            for (const song of songs) {
+                html += `<li class="list-group-item d-flex justify-content-between">
+                    <span>${song.filename}</span>
+                    <span class="text-muted small">${song.fixes.join(', ') || 'No changes needed'}</span>
+                </li>`;
+            }
+            html += '</ul></div>';
+        }
+        resultsDiv.innerHTML = html;
+    });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,345 @@
+{% extends "base.html" %}
+{% block title %}Edit: {{ folder_name }} - iPod Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <a href="/library" class="text-decoration-none text-muted"><i class="bi bi-arrow-left me-1"></i>Library</a>
+        <h4 class="mt-1 mb-0">{{ folder_name }}</h4>
+        <small class="text-muted">{{ songs|length }} song{{ 's' if songs|length != 1 }}</small>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-light btn-sm" onclick="autoNumber()">
+            <i class="bi bi-list-ol me-1"></i>Auto-Number
+        </button>
+        <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#batchModal">
+            <i class="bi bi-pencil-square me-1"></i>Batch Edit
+        </button>
+        <button class="btn btn-primary btn-sm" onclick="saveAll()">
+            <i class="bi bi-check-lg me-1"></i>Save All
+        </button>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Album Art Panel -->
+    <div class="col-md-3 mb-4">
+        <div class="card">
+            <div class="card-body text-center">
+                <div id="album-art-display" class="mb-3 mx-auto bg-body-secondary d-flex align-items-center justify-content-center rounded"
+                     style="width: 100%; max-width: 320px; aspect-ratio: 1;">
+                    {% if songs and songs[0].has_artwork %}
+                    <img src="/api/artwork/get?path={{ songs[0].path|urlencode }}"
+                         class="w-100 h-100 rounded" style="object-fit: cover;"
+                         onerror="this.parentElement.innerHTML='<i class=\'bi bi-image display-4 text-muted\'></i>'">
+                    {% else %}
+                    <i class="bi bi-image display-4 text-muted"></i>
+                    {% endif %}
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#artSearchModal">
+                        <i class="bi bi-search me-1"></i>Search iTunes
+                    </button>
+                    <label class="btn btn-outline-light btn-sm mb-0">
+                        <i class="bi bi-upload me-1"></i>Upload Image
+                        <input type="file" accept="image/*" class="d-none" onchange="uploadArtwork(this)">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Songs Table -->
+    <div class="col-md-9">
+        <div class="card">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th style="width: 30px;"><input type="checkbox" class="form-check-input" id="select-all" onchange="toggleSelectAll(this)"></th>
+                            <th style="width: 30px;"></th>
+                            <th style="width: 50px;">#</th>
+                            <th>Title</th>
+                            <th>Artist</th>
+                            <th>Album</th>
+                            <th>Genre</th>
+                            <th>Year</th>
+                            <th style="width: 60px;">Time</th>
+                            <th style="width: 40px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="songs-table">
+                        {% for song in songs %}
+                        <tr data-path="{{ song.path }}">
+                            <td><input type="checkbox" class="form-check-input song-checkbox" value="{{ song.path }}"></td>
+                            <td class="drag-handle" style="cursor: grab;"><i class="bi bi-grip-vertical text-muted"></i></td>
+                            <td><input type="number" class="form-control form-control-sm tag-input" data-field="track_number" value="{{ song.track_number }}" style="width: 50px;"></td>
+                            <td><input type="text" class="form-control form-control-sm tag-input" data-field="title" value="{{ song.title }}"></td>
+                            <td><input type="text" class="form-control form-control-sm tag-input" data-field="artist" value="{{ song.artist }}"></td>
+                            <td><input type="text" class="form-control form-control-sm tag-input" data-field="album" value="{{ song.album }}"></td>
+                            <td><input type="text" class="form-control form-control-sm tag-input" data-field="genre" value="{{ song.genre }}"></td>
+                            <td><input type="text" class="form-control form-control-sm tag-input" data-field="year" value="{{ song.year }}" style="width: 70px;"></td>
+                            <td class="text-muted small">{{ song.duration_str }}</td>
+                            <td>
+                                <button class="btn btn-sm btn-link p-0" onclick="playSong('{{ song.path|replace('\\', '\\\\') }}', '{{ song.title|e }}')">
+                                    <i class="bi bi-play-circle"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Batch Edit Modal -->
+<div class="modal fade" id="batchModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Batch Edit Selected Songs</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small">Only non-empty fields will be applied. Leave blank to skip.</p>
+                <div class="mb-3">
+                    <label class="form-label">Album</label>
+                    <input type="text" class="form-control" id="batch-album" placeholder="Album name...">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Artist</label>
+                    <input type="text" class="form-control" id="batch-artist" placeholder="Artist name...">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Genre</label>
+                    <input type="text" class="form-control" id="batch-genre" placeholder="Genre...">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Year</label>
+                    <input type="text" class="form-control" id="batch-year" placeholder="Year...">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="batchEdit()">Apply to Selected</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Art Search Modal -->
+<div class="modal fade" id="artSearchModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Search Album Art</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="input-group mb-3">
+                    <input type="text" class="form-control" id="art-search-query"
+                           placeholder="Search artist or album name..." value="{{ folder_name }}">
+                    <button class="btn btn-primary" onclick="searchArt()">
+                        <i class="bi bi-search me-1"></i>Search
+                    </button>
+                </div>
+                <div id="art-search-results" class="row row-cols-2 row-cols-md-4 g-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Initialize SortableJS for drag-and-drop reorder
+const tbody = document.getElementById('songs-table');
+new Sortable(tbody, {
+    handle: '.drag-handle',
+    animation: 150,
+    ghostClass: 'table-active',
+});
+
+function getSelectedPaths() {
+    return [...document.querySelectorAll('.song-checkbox:checked')].map(cb => cb.value);
+}
+
+function getAllPaths() {
+    return [...document.querySelectorAll('#songs-table tr')].map(tr => tr.dataset.path);
+}
+
+function toggleSelectAll(el) {
+    document.querySelectorAll('.song-checkbox').forEach(cb => cb.checked = el.checked);
+}
+
+function saveAll() {
+    const rows = document.querySelectorAll('#songs-table tr');
+    const promises = [];
+
+    rows.forEach(row => {
+        const path = row.dataset.path;
+        const fields = {};
+        row.querySelectorAll('.tag-input').forEach(input => {
+            fields[input.dataset.field] = input.value;
+        });
+
+        promises.push(fetch('/api/metadata/write', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({path, fields})
+        }));
+    });
+
+    Promise.all(promises).then(() => {
+        showToast('All changes saved!');
+    }).catch(err => {
+        showToast('Error saving: ' + err, 'danger');
+    });
+}
+
+function autoNumber() {
+    const paths = getAllPaths();
+    fetch('/api/metadata/reorder', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({paths})
+    }).then(r => r.json()).then(() => {
+        // Update the track number inputs
+        const rows = document.querySelectorAll('#songs-table tr');
+        rows.forEach((row, i) => {
+            const trackInput = row.querySelector('[data-field="track_number"]');
+            if (trackInput) trackInput.value = i + 1;
+        });
+        showToast('Track numbers updated!');
+    });
+}
+
+function batchEdit() {
+    const paths = getSelectedPaths();
+    if (paths.length === 0) {
+        alert('Select at least one song first');
+        return;
+    }
+
+    const fields = {};
+    const album = document.getElementById('batch-album').value.trim();
+    const artist = document.getElementById('batch-artist').value.trim();
+    const genre = document.getElementById('batch-genre').value.trim();
+    const year = document.getElementById('batch-year').value.trim();
+
+    if (album) fields.album = album;
+    if (artist) fields.artist = artist;
+    if (genre) fields.genre = genre;
+    if (year) fields.year = year;
+
+    if (Object.keys(fields).length === 0) {
+        alert('Fill in at least one field');
+        return;
+    }
+
+    fetch('/api/metadata/batch', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({paths, fields})
+    }).then(r => r.json()).then(() => {
+        // Update the inputs in the table
+        paths.forEach(path => {
+            const row = document.querySelector(`tr[data-path="${CSS.escape(path)}"]`);
+            if (row) {
+                for (const [key, val] of Object.entries(fields)) {
+                    const input = row.querySelector(`[data-field="${key}"]`);
+                    if (input) input.value = val;
+                }
+            }
+        });
+        bootstrap.Modal.getInstance(document.getElementById('batchModal')).hide();
+        showToast('Batch edit applied!');
+    });
+}
+
+function searchArt() {
+    const query = document.getElementById('art-search-query').value.trim();
+    if (!query) return;
+
+    const resultsDiv = document.getElementById('art-search-results');
+    resultsDiv.innerHTML = '<div class="col-12 text-center py-3"><span class="spinner-border"></span></div>';
+
+    fetch('/api/artwork/search', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({query})
+    }).then(r => r.json()).then(data => {
+        if (!data.results || data.results.length === 0) {
+            resultsDiv.innerHTML = '<div class="col-12 text-center text-muted">No results found</div>';
+            return;
+        }
+
+        resultsDiv.innerHTML = data.results.map(r => `
+            <div class="col">
+                <div class="card art-result" role="button" onclick="applyArtFromUrl('${r.full_url}')">
+                    <img src="${r.thumbnail}" class="card-img-top" style="aspect-ratio:1; object-fit:cover;"
+                         onerror="this.src='data:image/svg+xml,<svg xmlns=&quot;http://www.w3.org/2000/svg&quot; width=&quot;100&quot; height=&quot;100&quot;><rect fill=&quot;%23333&quot; width=&quot;100&quot; height=&quot;100&quot;/></svg>'">
+                    <div class="card-body p-2">
+                        <small class="text-truncate d-block">${r.album}</small>
+                        <small class="text-muted text-truncate d-block">${r.artist}</small>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    });
+}
+
+function applyArtFromUrl(url) {
+    const paths = getAllPaths();
+    const btn = event.currentTarget;
+    btn.style.opacity = '0.5';
+
+    fetch('/api/artwork/apply', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({paths, source: 'url', url})
+    }).then(r => r.json()).then(data => {
+        // Refresh album art display
+        const display = document.getElementById('album-art-display');
+        display.innerHTML = `<img src="/api/artwork/get?path=${encodeURIComponent(paths[0])}&t=${Date.now()}" class="w-100 h-100 rounded" style="object-fit:cover;">`;
+        bootstrap.Modal.getInstance(document.getElementById('artSearchModal')).hide();
+        showToast('Album art applied to all songs!');
+    }).catch(err => {
+        showToast('Error applying art: ' + err, 'danger');
+    });
+}
+
+function uploadArtwork(input) {
+    if (!input.files[0]) return;
+    const paths = getAllPaths();
+
+    const formData = new FormData();
+    formData.append('image', input.files[0]);
+    paths.forEach(p => formData.append('paths', p));
+
+    fetch('/api/artwork/apply', {
+        method: 'POST',
+        body: formData
+    }).then(r => r.json()).then(data => {
+        const display = document.getElementById('album-art-display');
+        display.innerHTML = `<img src="/api/artwork/get?path=${encodeURIComponent(paths[0])}&t=${Date.now()}" class="w-100 h-100 rounded" style="object-fit:cover;">`;
+        showToast('Album art uploaded and applied!');
+    }).catch(err => {
+        showToast('Error: ' + err, 'danger');
+    });
+}
+
+function showToast(message, type = 'success') {
+    const container = document.querySelector('main');
+    const alert = document.createElement('div');
+    alert.className = `alert alert-${type} alert-dismissible fade show position-fixed top-0 end-0 m-3`;
+    alert.style.zIndex = '9999';
+    alert.innerHTML = `${message}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
+    document.body.appendChild(alert);
+    setTimeout(() => alert.remove(), 3000);
+}
+</script>
+{% endblock %}

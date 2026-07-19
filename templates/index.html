@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Download - iPod Dashboard{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-download me-2"></i>Download from YouTube</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label for="url-input" class="form-label">YouTube URL</label>
+                    <input type="text" class="form-control form-control-lg" id="url-input"
+                           placeholder="Paste a YouTube video or playlist URL...">
+                    <div class="form-text">Supports single videos and playlists</div>
+                </div>
+                <div class="mb-3">
+                    <label for="folder-select" class="form-label">Album / Folder Name</label>
+                    <div class="input-group">
+                        <select class="form-select" id="folder-select">
+                            <option value="">-- New Folder --</option>
+                            {% for folder in folders %}
+                            <option value="{{ folder }}">{{ folder }}</option>
+                            {% endfor %}
+                        </select>
+                        <input type="text" class="form-control" id="new-folder-input"
+                               placeholder="Type new folder name...">
+                    </div>
+                </div>
+                <button class="btn btn-primary btn-lg w-100" id="download-btn" onclick="startDownload()">
+                    <i class="bi bi-download me-2"></i>Download
+                </button>
+            </div>
+        </div>
+
+        <!-- Download Queue -->
+        <div id="download-queue" class="mt-4"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function startDownload() {
+    const url = document.getElementById('url-input').value.trim();
+    const folderSelect = document.getElementById('folder-select').value;
+    const newFolder = document.getElementById('new-folder-input').value.trim();
+    const folderName = folderSelect || newFolder;
+
+    if (!url) {
+        alert('Please enter a YouTube URL');
+        return;
+    }
+
+    const btn = document.getElementById('download-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Starting...';
+
+    fetch('/api/download', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({url: url, folder_name: folderName})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.error) {
+            alert(data.error);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-download me-2"></i>Download';
+            return;
+        }
+
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-download me-2"></i>Download';
+
+        // Add progress card
+        const queue = document.getElementById('download-queue');
+        const card = document.createElement('div');
+        card.className = 'card mb-3';
+        card.id = `job-${data.job_id}`;
+        card.innerHTML = `
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <strong class="text-truncate">${folderName || 'Download'}</strong>
+                    <span class="badge bg-primary job-status">Starting...</span>
+                </div>
+                <div class="progress mb-2" style="height: 8px;">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated job-progress" style="width: 0%"></div>
+                </div>
+                <small class="text-muted job-message">Connecting...</small>
+            </div>
+        `;
+        queue.prepend(card);
+
+        // Start SSE
+        const evtSource = new EventSource(`/api/download/stream/${data.job_id}`);
+        evtSource.onmessage = function(event) {
+            const d = JSON.parse(event.data);
+            const jobCard = document.getElementById(`job-${data.job_id}`);
+            if (!jobCard) return;
+
+            const status = jobCard.querySelector('.job-status');
+            const progress = jobCard.querySelector('.job-progress');
+            const message = jobCard.querySelector('.job-message');
+
+            if (d.status === 'downloading' || d.status === 'processing') {
+                status.className = 'badge bg-primary job-status';
+                status.textContent = d.status === 'processing' ? 'Converting' : 'Downloading';
+                if (d.percent !== undefined) {
+                    progress.style.width = d.percent + '%';
+                }
+                message.textContent = d.message || '';
+            } else if (d.status === 'complete') {
+                status.className = 'badge bg-success job-status';
+                status.textContent = 'Complete';
+                progress.style.width = '100%';
+                progress.classList.remove('progress-bar-animated');
+                progress.classList.add('bg-success');
+                message.innerHTML = `Done! <a href="/editor/${encodeURIComponent(folderName)}" class="text-decoration-none">Edit Metadata <i class="bi bi-arrow-right"></i></a>`;
+                evtSource.close();
+            } else if (d.status === 'failed') {
+                status.className = 'badge bg-danger job-status';
+                status.textContent = 'Failed';
+                progress.classList.remove('progress-bar-animated');
+                progress.classList.add('bg-danger');
+                message.textContent = d.message || 'Download failed';
+                evtSource.close();
+            }
+        };
+        evtSource.onerror = function() {
+            evtSource.close();
+        };
+
+        // Clear input
+        document.getElementById('url-input').value = '';
+    })
+    .catch(err => {
+        alert('Error: ' + err);
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-download me-2"></i>Download';
+    });
+}
+
+// Toggle new folder input visibility
+document.getElementById('folder-select').addEventListener('change', function() {
+    const newInput = document.getElementById('new-folder-input');
+    newInput.style.display = this.value ? 'none' : 'block';
+});
+</script>
+{% endblock %}

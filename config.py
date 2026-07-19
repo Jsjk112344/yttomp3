@@ -1,0 +1,113 @@
+"""Runtime configuration.
+
+Paths are resolved in this order (first hit wins):
+  1. Environment variables (or a .env file next to this module)
+  2. instance/settings.json  -- written by the in-app Settings page
+  3. Sensible per-platform defaults
+
+This is what makes the project portable: nothing below assumes Windows,
+and nothing assumes the repo lives at any particular path.
+"""
+
+import json
+import os
+import shutil
+import sys
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+INSTANCE_DIR = os.path.join(BASE_DIR, 'instance')
+SETTINGS_FILE = os.path.join(INSTANCE_DIR, 'settings.json')
+
+# Keys the Settings page is allowed to persist.
+OVERRIDABLE = ('DOWNLOADS_DIR', 'IMAGES_DIR', 'FFMPEG_PATH')
+
+
+def _load_dotenv():
+    """Minimal .env reader. Avoids a python-dotenv dependency.
+
+    Existing environment variables always win, so `DOWNLOADS_DIR=... flask run`
+    still overrides the file.
+    """
+    path = os.path.join(BASE_DIR, '.env')
+    if not os.path.isfile(path):
+        return
+    with open(path, 'r', encoding='utf-8') as fh:
+        for line in fh:
+            line = line.strip()
+            if not line or line.startswith('#') or '=' not in line:
+                continue
+            key, _, value = line.partition('=')
+            key = key.strip()
+            value = value.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = value
+
+
+def load_settings():
+    """Read persisted settings written by the Settings page."""
+    try:
+        with open(SETTINGS_FILE, 'r', encoding='utf-8') as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_settings(values):
+    """Persist a subset of settings. Returns the full saved dict."""
+    os.makedirs(INSTANCE_DIR, exist_ok=True)
+    current = load_settings()
+    for key in OVERRIDABLE:
+        if key in values:
+            value = (values[key] or '').strip()
+            if value:
+                current[key] = value
+            else:
+                current.pop(key, None)  # blank = fall back to the default
+    with open(SETTINGS_FILE, 'w', encoding='utf-8') as fh:
+        json.dump(current, fh, indent=2)
+    return current
+
+
+def find_ffmpeg():
+    """Locate an ffmpeg binary on this machine.
+
+    Preference order: explicit env var, ffmpeg on PATH, then the copy bundled
+    in the repo. Returns None when nothing is found -- callers surface that as
+    a setup warning rather than crashing at import time.
+    """
+    explicit = os.environ.get('FFMPEG_PATH') or load_settings().get('FFMPEG_PATH')
+    if explicit and os.path.isfile(explicit):
+        return explicit
+
+    on_path = shutil.which('ffmpeg')
+    if on_path:
+        return on_path
+
+    exe = 'ffmpeg.exe' if sys.platform == 'win32' else 'ffmpeg'
+    for candidate in (
+        os.path.join(BASE_DIR, 'ffmpeg', 'bin', exe),
+        os.path.join(BASE_DIR, 'ffmpeg', exe),
+    ):
+        if os.path.isfile(candidate):
+            return candidate
+
+    return None
+
+
+def _resolve(key, default):
+    """Env var > persisted setting > default, expanded to an absolute path."""
+    value = os.environ.get(key) or load_settings().get(key) or default
+    return os.path.abspath(os.path.expanduser(os.path.expandvars(value)))
+
+
+def resolve_paths():
+    """Return the current DOWNLOADS_DIR / IMAGES_DIR / FFMPEG_PATH."""
+    _load_dotenv()
+    downloads = _resolve('DOWNLOADS_DIR', os.path.join(BASE_DIR, 'downloads'))
+    images = _resolve('IMAGES_DIR', os.path.join(BASE_DIR, 'images'))
+    return {
+        'DOWNLOADS_DIR': downloads,
+        'IMAGES_DIR': images,
+        'FFMPEG_PATH': find_ffmpeg(),
+    }

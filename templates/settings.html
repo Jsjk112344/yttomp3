@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Settings - iPod Dashboard{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+
+    <h4 class="mb-1"><i class="bi bi-gear me-2"></i>Settings</h4>
+    <p class="text-muted small mb-4">
+      These are stored in <code>instance/settings.json</code>, which is not committed to git —
+      so each machine keeps its own paths.
+    </p>
+
+    <form method="post" action="{{ url_for('settings.save_settings') }}">
+
+      <div class="mb-4">
+        <label class="form-label fw-bold" for="downloads_dir">Music folder</label>
+        <input type="text" class="form-control font-monospace" id="downloads_dir"
+               name="downloads_dir" value="{{ saved.get('DOWNLOADS_DIR', '') }}"
+               placeholder="{{ downloads_dir }}"
+               {% if env_locked['DOWNLOADS_DIR'] %}disabled{% endif %}>
+        <div class="form-text">
+          Where downloaded MP3s are saved and where the Library reads from.
+          Leave blank to use the <code>downloads/</code> folder inside the project.
+          {% if env_locked['DOWNLOADS_DIR'] %}
+          <br><span class="text-warning">Locked by the <code>DOWNLOADS_DIR</code> environment variable.</span>
+          {% endif %}
+        </div>
+        <div class="form-text">Currently: <code>{{ downloads_dir }}</code></div>
+      </div>
+
+      <div class="mb-4">
+        <label class="form-label fw-bold" for="images_dir">Artwork folder</label>
+        <input type="text" class="form-control font-monospace" id="images_dir"
+               name="images_dir" value="{{ saved.get('IMAGES_DIR', '') }}"
+               placeholder="{{ images_dir }}"
+               {% if env_locked['IMAGES_DIR'] %}disabled{% endif %}>
+        <div class="form-text">Currently: <code>{{ images_dir }}</code></div>
+      </div>
+
+      <div class="mb-4">
+        <label class="form-label fw-bold" for="ffmpeg_path">ffmpeg binary</label>
+        <input type="text" class="form-control font-monospace" id="ffmpeg_path"
+               name="ffmpeg_path" value="{{ saved.get('FFMPEG_PATH', '') }}"
+               placeholder="auto-detect"
+               {% if env_locked['FFMPEG_PATH'] %}disabled{% endif %}>
+        <div class="form-text">
+          Leave blank to auto-detect: <code>ffmpeg</code> on your PATH first, then the copy
+          bundled in the project folder.
+        </div>
+        {% if ffmpeg_path %}
+        <div class="form-text text-success">
+          <i class="bi bi-check-circle me-1"></i>Found: <code>{{ ffmpeg_path }}</code>
+        </div>
+        {% else %}
+        <div class="form-text text-danger">
+          <i class="bi bi-exclamation-triangle me-1"></i>
+          Not found — MP3 conversion will fail. Install it
+          (<code>winget install Gyan.FFmpeg</code> / <code>brew install ffmpeg</code> /
+          <code>apt install ffmpeg</code>) or set the full path above.
+        </div>
+        {% endif %}
+      </div>
+
+      <button type="submit" class="btn btn-primary">
+        <i class="bi bi-save me-1"></i>Save
+      </button>
+
+    </form>
+  </div>
+</div>
+{% endblock %}

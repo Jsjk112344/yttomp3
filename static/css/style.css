@@ -1,0 +1,86 @@
+/* iPod Dashboard Custom Styles */
+
+body {
+    padding-bottom: 80px; /* Space for audio player */
+}
+
+/* Album cards */
+.album-card {
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    cursor: pointer;
+}
+
+.album-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+}
+
+/* Song table inputs */
+.tag-input {
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    color: inherit !important;
+    padding: 2px 6px !important;
+}
+
+.tag-input:focus {
+    border-color: var(--bs-primary) !important;
+    background: var(--bs-body-bg) !important;
+    box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.15) !important;
+}
+
+.tag-input:hover {
+    border-color: var(--bs-border-color) !important;
+}
+
+/* Art search results */
+.art-result {
+    cursor: pointer;
+    transition: transform 0.15s ease;
+}
+
+.art-result:hover {
+    transform: scale(1.05);
+}
+
+/* Drag handle */
+.drag-handle:hover {
+    color: var(--bs-primary) !important;
+}
+
+/* Sortable ghost */
+.sortable-ghost {
+    opacity: 0.4;
+}
+
+/* Audio player fixed bar */
+#audio-player {
+    z-index: 1050;
+}
+
+/* Progress bar animation */
+.progress-bar {
+    transition: width 0.3s ease;
+}
+
+/* Navbar brand */
+.navbar-brand i {
+    color: var(--bs-primary);
+}
+
+/* Responsive table fixes */
+@media (max-width: 768px) {
+    .tag-input {
+        font-size: 0.8rem !important;
+    }
+}
+
+/* Guide page styles */
+.accordion-button:not(.collapsed) {
+    background-color: var(--bs-body-tertiary-bg);
+}
+
+/* Toast positioning */
+.alert.position-fixed {
+    max-width: 400px;
+}
