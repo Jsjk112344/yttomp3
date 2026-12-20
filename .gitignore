@@ -26,3 +26,6 @@ env/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# YouTube login cookies exported for age-restricted downloads -- never commit.
+*cookies*.txt

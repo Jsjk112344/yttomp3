@@ -28,6 +28,36 @@ def _sanitize_folder(name):
     return name
 
 
+SIGN_IN_REQUIRED_MESSAGE = (
+    'YouTube requires a signed-in account for this video (age-restricted or '
+    '"confirm you\'re not a bot"). Open Settings > YouTube sign-in and either pick '
+    'the browser you are logged into YouTube with (works on Mac: Safari/Chrome/Firefox) '
+    'or point it at an exported cookies.txt file (needed on Windows Chrome/Edge).'
+)
+
+# Phrases yt-dlp uses when YouTube refuses to serve a video without a login.
+_SIGN_IN_MARKERS = (
+    'sign in to confirm',        # age gate and "not a bot" check
+    'age-restricted',
+    'inappropriate for some users',
+    'use --cookies',
+)
+
+
+def _needs_sign_in(exc):
+    msg = str(exc).lower()
+    return any(m in msg for m in _SIGN_IN_MARKERS)
+
+
+def cookie_opts(cfg):
+    """yt-dlp options that attach the user's YouTube login, or {} if none set."""
+    if cfg.get('COOKIES_FILE'):
+        return {'cookiefile': cfg['COOKIES_FILE']}
+    if cfg.get('COOKIES_FROM_BROWSER'):
+        return {'cookiesfrombrowser': (cfg['COOKIES_FROM_BROWSER'],)}
+    return {}
+
+
 class DownloadManager:
     def __init__(self, config_provider):
         # A callable returning the live config, so changing the download
@@ -136,8 +166,34 @@ class DownloadManager:
         if ffmpeg_path:
             opts['ffmpeg_location'] = ffmpeg_path
 
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            ydl.download([url])
+        # Anonymous first: the login is only attached when YouTube insists,
+        # which keeps the account out of ordinary downloads.
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                ydl.download([url])
+            return
+        except yt_dlp.utils.DownloadError as exc:
+            if not _needs_sign_in(exc):
+                raise
+            # Re-read live (not the startup snapshot) so a login added after
+            # the app started is picked up without a restart.
+            import config
+            auth = cookie_opts(config.resolve_cookies())
+            if not auth:
+                raise RuntimeError(SIGN_IN_REQUIRED_MESSAGE) from exc
+
+        self._send_event(job_id, {'status': 'downloading',
+                                  'message': 'Video needs sign-in - retrying with your YouTube login...'})
+        try:
+            with yt_dlp.YoutubeDL({**opts, **auth}) as ydl:
+                ydl.download([url])
+        except yt_dlp.utils.DownloadError as exc:
+            if _needs_sign_in(exc):
+                raise RuntimeError(
+                    'Still blocked after signing in. Your saved login may have expired '
+                    '(re-export cookies.txt), or the account is not age-verified. '
+                    f'Details: {exc}') from exc
+            raise
 
     def _download_playlist(self, job_id, url, output_folder):
         # First extract playlist info

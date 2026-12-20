@@ -19,7 +19,11 @@ INSTANCE_DIR = os.path.join(BASE_DIR, 'instance')
 SETTINGS_FILE = os.path.join(INSTANCE_DIR, 'settings.json')
 
 # Keys the Settings page is allowed to persist.
-OVERRIDABLE = ('DOWNLOADS_DIR', 'IMAGES_DIR', 'FFMPEG_PATH')
+OVERRIDABLE = ('DOWNLOADS_DIR', 'IMAGES_DIR', 'FFMPEG_PATH',
+               'COOKIES_FILE', 'COOKIES_FROM_BROWSER')
+
+# Browsers yt-dlp can read YouTube sign-in cookies from.
+COOKIE_BROWSERS = ('safari', 'chrome', 'firefox', 'edge', 'brave', 'chromium', 'opera', 'vivaldi', 'whale')
 
 
 def _load_dotenv():
@@ -129,4 +133,24 @@ def resolve_paths():
         'DOWNLOADS_DIR': downloads,
         'IMAGES_DIR': images,
         'FFMPEG_PATH': find_ffmpeg(),
+        **resolve_cookies(),
+    }
+
+
+def resolve_cookies():
+    """YouTube sign-in for age-restricted / sign-in-required videos.
+
+    Returns COOKIES_FILE (absolute path to a Netscape cookies.txt, or None if
+    unset or missing) and COOKIES_FROM_BROWSER (a browser name, or None).
+    """
+    settings = load_settings()
+    cookie_file = os.environ.get('COOKIES_FILE') or settings.get('COOKIES_FILE')
+    if cookie_file:
+        cookie_file = os.path.abspath(os.path.expanduser(os.path.expandvars(cookie_file)))
+        if not os.path.isfile(cookie_file):
+            cookie_file = None
+    browser = (os.environ.get('COOKIES_FROM_BROWSER') or settings.get('COOKIES_FROM_BROWSER') or '').strip().lower()
+    return {
+        'COOKIES_FILE': cookie_file or None,
+        'COOKIES_FROM_BROWSER': browser if browser in COOKIE_BROWSERS else None,
     }

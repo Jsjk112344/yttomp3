@@ -43,8 +43,24 @@ def _base_opts(output_folder, ffmpeg_path, quiet):
 
 
 def download_audio(video_url, output_folder, ffmpeg_path=None, quiet=False):
+    """Anonymous first; retry with the Settings-page YouTube login only if
+    YouTube demands sign-in (age-restricted / bot check)."""
+    from services.download_service import SIGN_IN_REQUIRED_MESSAGE, _needs_sign_in, cookie_opts
+
     os.makedirs(output_folder, exist_ok=True)
-    with yt_dlp.YoutubeDL(_base_opts(output_folder, ffmpeg_path, quiet)) as ydl:
+    opts = _base_opts(output_folder, ffmpeg_path, quiet)
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            ydl.download([video_url])
+        return
+    except yt_dlp.utils.DownloadError as exc:
+        if not _needs_sign_in(exc):
+            raise
+        auth = cookie_opts(config.resolve_cookies())
+        if not auth:
+            raise RuntimeError(SIGN_IN_REQUIRED_MESSAGE) from exc
+    print('  needs sign-in, retrying with your YouTube login...')
+    with yt_dlp.YoutubeDL({**opts, **auth}) as ydl:
         ydl.download([video_url])
 
 

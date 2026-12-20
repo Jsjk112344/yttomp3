@@ -100,6 +100,12 @@ In **Settings**, set the downloads folder to somewhere convenient, e.g.
 `~/Music/yttomp3`. After downloading/tagging, drag the MP3s into the Music app
 (or File → Import), then onto the iPod.
 
+For **age-restricted videos**: in Settings → *YouTube sign-in*, choose the browser you're
+logged into YouTube with (Safari or Chrome). On a Mac this reads the login directly, with no
+cookies file needed. Chrome asks for your Keychain password once. For Safari, give
+Terminal *Full Disk Access* in System Settings → Privacy & Security. The app only uses
+your login when YouTube asks for it.
+
 Next time you run it: `cd yttomp3 && source .venv/bin/activate && python app.py`.
 To pull later code changes: `git pull`.
 

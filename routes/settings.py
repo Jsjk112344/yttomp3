@@ -14,6 +14,8 @@ def settings_page():
         downloads_dir=current_app.config['DOWNLOADS_DIR'],
         images_dir=current_app.config['IMAGES_DIR'],
         ffmpeg_path=current_app.config['FFMPEG_PATH'],
+        cookies_file=current_app.config.get('COOKIES_FILE'),
+        cookie_browsers=config.COOKIE_BROWSERS,
         saved=config.load_settings(),
         env_locked={key: bool(os.environ.get(key)) for key in config.OVERRIDABLE},
     )
@@ -35,7 +37,21 @@ def save_settings():
             flash(f'Could not create "{expanded}": {exc}', 'danger')
             return redirect(url_for('settings.settings_page'))
 
+    cookies_file = request.form.get('cookies_file', '').strip()
+    if cookies_file:
+        expanded = os.path.abspath(os.path.expanduser(os.path.expandvars(cookies_file.strip('"'))))
+        if not os.path.isfile(expanded):
+            flash(f'Cookies file "{cookies_file}" does not exist.', 'danger')
+            return redirect(url_for('settings.settings_page'))
+        cookies_file = expanded
+
+    browser = request.form.get('cookies_from_browser', '').strip().lower()
+    if browser and browser not in config.COOKIE_BROWSERS:
+        browser = ''
+
     config.save_settings({
+        'COOKIES_FILE': cookies_file,
+        'COOKIES_FROM_BROWSER': browser,
         'DOWNLOADS_DIR': downloads_dir,
         'IMAGES_DIR': request.form.get('images_dir', '').strip(),
         'FFMPEG_PATH': request.form.get('ffmpeg_path', '').strip(),

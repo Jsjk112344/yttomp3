@@ -62,6 +62,52 @@
         {% endif %}
       </div>
 
+      <h5 class="mt-5 mb-1"><i class="bi bi-person-lock me-2"></i>YouTube sign-in</h5>
+      <p class="text-muted small mb-3">
+        Needed only for age-restricted videos (and when YouTube says
+        <em>"confirm you're not a bot"</em>). Normal downloads stay anonymous; your login
+        is used only when YouTube asks for it. Tip: use a spare Google account that has
+        been age-verified, since YouTube may flag accounts used with download tools.
+      </p>
+
+      <div class="mb-4">
+        <label class="form-label fw-bold" for="cookies_from_browser">Read login from browser</label>
+        <select class="form-select" id="cookies_from_browser" name="cookies_from_browser"
+                {% if env_locked['COOKIES_FROM_BROWSER'] %}disabled{% endif %}>
+          <option value="">— none —</option>
+          {% for b in cookie_browsers %}
+          <option value="{{ b }}" {% if saved.get('COOKIES_FROM_BROWSER') == b %}selected{% endif %}>{{ b|capitalize }}</option>
+          {% endfor %}
+        </select>
+        <div class="form-text">
+          Best on <strong>Mac</strong>: pick the browser where you're logged into YouTube
+          (Safari needs Full Disk Access for Terminal; Chrome asks for your Keychain password once).
+          On <strong>Windows</strong>, Chrome and Edge lock and encrypt their cookies, so use a
+          cookies.txt file below instead.
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <label class="form-label fw-bold" for="cookies_file">Or: cookies.txt file</label>
+        <input type="text" class="form-control font-monospace" id="cookies_file"
+               name="cookies_file" value="{{ saved.get('COOKIES_FILE', '') }}"
+               placeholder="e.g. C:/Users/you/youtube-cookies.txt"
+               {% if env_locked['COOKIES_FILE'] %}disabled{% endif %}>
+        <div class="form-text">
+          Takes priority over the browser option. To make one: install the
+          <em>Get cookies.txt LOCALLY</em> browser extension, open a <strong>private/incognito</strong>
+          window, sign in to youtube.com, export cookies for youtube.com, then <strong>close that
+          window</strong> (otherwise YouTube rotates the cookies and the file stops working).
+          Keep this file private, since it holds your login. Re-export if age-restricted
+          downloads start failing again.
+        </div>
+        {% if cookies_file %}
+        <div class="form-text text-success"><i class="bi bi-check-circle me-1"></i>Using: <code>{{ cookies_file }}</code></div>
+        {% elif saved.get('COOKIES_FILE') %}
+        <div class="form-text text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Saved file no longer exists.</div>
+        {% endif %}
+      </div>
+
       <button type="submit" class="btn btn-primary">
         <i class="bi bi-save me-1"></i>Save
       </button>
