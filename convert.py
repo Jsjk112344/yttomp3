@@ -27,8 +27,14 @@ def _base_opts(output_folder, ffmpeg_path, quiet):
         }],
         'quiet': quiet,
         'noplaylist': True,
-        # The android client avoids the 403s the web client hits without a PO token.
-        'extractor_args': {'youtube': {'player_client': ['android', 'web']}},
+        # YouTube now requires a JS runtime (deno or node) to solve the
+        # signature / n challenges; without one, formats come back URL-less
+        # ("SABR-only") and fail. Enable both and let yt-dlp pick clients --
+        # pinning 'android' is now the thing SABR breaks.
+        'js_runtimes': {'deno': {}, 'node': {}},
+        # Lets yt-dlp fetch its EJS challenge-solver script; without it the
+        # n-signature goes unsolved and media requests return HTTP 403.
+        'remote_components': ['ejs:github'],
         'nocheckcertificate': True,
     }
     if ffmpeg_path:
@@ -48,7 +54,10 @@ def download_playlist(playlist_url, output_folder, ffmpeg_path=None):
         'extract_flat': 'in_playlist',
         'dump_single_json': True,
         'quiet': True,
-        'extractor_args': {'youtube': {'player_client': ['android', 'web']}},
+        'js_runtimes': {'deno': {}, 'node': {}},
+        # Lets yt-dlp fetch its EJS challenge-solver script; without it the
+        # n-signature goes unsolved and media requests return HTTP 403.
+        'remote_components': ['ejs:github'],
     }
     with yt_dlp.YoutubeDL(extract_opts) as ydl:
         info = ydl.extract_info(playlist_url, download=False)

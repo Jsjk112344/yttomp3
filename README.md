@@ -27,6 +27,22 @@ Install ffmpeg (required — it does the MP3 conversion):
 | macOS | `brew install ffmpeg` |
 | Debian/Ubuntu | `sudo apt install ffmpeg` |
 
+Install a JavaScript runtime (also required since late 2026 — YouTube's
+signature challenges must be solved in JS, otherwise downloads fail with
+"Requested format is not available" or HTTP 403). Either one works; the app
+enables both `deno` and `node` and uses whichever it finds:
+
+| OS | Command |
+|---|---|
+| Windows | `winget install DenoLand.Deno` (or have Node.js installed) |
+| macOS | `brew install deno` |
+| Debian/Ubuntu | `curl -fsSL https://deno.land/install.sh \| sh` |
+
+On first download yt-dlp fetches its challenge-solver script from GitHub
+(`remote_components: ejs:github`), so the first run needs internet access to
+github.com. Keep yt-dlp current — YouTube breaks old versions regularly:
+`pip install --upgrade yt-dlp`.
+
 Then run it:
 
 ```bash

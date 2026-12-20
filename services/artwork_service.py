@@ -60,7 +60,12 @@ def fetch_youtube_thumbnail(video_url):
         opts = {
             'quiet': True,
             'skip_download': True,
-            'extractor_args': {'youtube': {'player_client': ['android', 'web']}},
+            # See download_service.py: a JS runtime is now required for reliable
+            # YouTube extraction; let yt-dlp pick player clients.
+            'js_runtimes': {'deno': {}, 'node': {}},
+            # Lets yt-dlp fetch its EJS challenge-solver script; without it the
+            # n-signature goes unsolved and media requests return HTTP 403.
+            'remote_components': ['ejs:github'],
         }
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(video_url, download=False)

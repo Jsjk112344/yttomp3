@@ -1,4 +1,6 @@
-yt-dlp
+# YouTube breaks older yt-dlp constantly (SABR, signature changes) -- keep a
+# recent floor and upgrade often: pip install --upgrade yt-dlp
+yt-dlp>=2026.12.12
 flask
 mutagen
 Pillow

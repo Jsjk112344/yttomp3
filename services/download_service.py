@@ -117,7 +117,17 @@ class DownloadManager:
             'quiet': True,
             'noplaylist': True,
             'progress_hooks': [progress_hook],
-            'extractor_args': {'youtube': {'player_client': ['android', 'web']}},
+            # YouTube now requires a JavaScript runtime (deno or node) to solve
+            # the signature / n challenges. Without one, most audio formats come
+            # back with no URL -- YouTube's "SABR-only" experiment -- and the
+            # download fails with "Requested format is not available". Enable
+            # both runtimes and let yt-dlp choose player clients: pinning
+            # 'android' was the old workaround and is now exactly what SABR
+            # breaks ("Some android client ... formats have been skipped").
+            'js_runtimes': {'deno': {}, 'node': {}},
+            # Lets yt-dlp fetch its EJS challenge-solver script; without it the
+            # n-signature goes unsolved and media requests return HTTP 403.
+            'remote_components': ['ejs:github'],
             'nocheckcertificate': True,
         }
 
@@ -137,7 +147,10 @@ class DownloadManager:
             'extract_flat': 'in_playlist',
             'dump_single_json': True,
             'quiet': True,
-            'extractor_args': {'youtube': {'player_client': ['android', 'web']}},
+            'js_runtimes': {'deno': {}, 'node': {}},
+            # Lets yt-dlp fetch its EJS challenge-solver script; without it the
+            # n-signature goes unsolved and media requests return HTTP 403.
+            'remote_components': ['ejs:github'],
         }
 
         with yt_dlp.YoutubeDL(extract_opts) as ydl:
